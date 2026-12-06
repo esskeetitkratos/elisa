@@ -237,7 +237,7 @@
     var started = Date.now();
     var payload = JSON.stringify({
       messages: conversation.map(function (m) {
-        return { role: m.role, content: '[' + formatTime(m.time) + '] ' + m.text };
+        return { role: m.role, content: '[' + m.time.toLocaleDateString([], { weekday: 'long' }) + ' ' + formatTime(m.time) + '] ' + m.text };
       })
     });
 
