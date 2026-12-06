@@ -119,7 +119,7 @@ export default async function handler(req, res) {
         contents: contents,
         generationConfig: {
           temperature: 0.9,
-          maxOutputTokens: 300,
+          maxOutputTokens: 1000,
           thinkingConfig: {
             thinkingLevel: 'LOW',
           },
@@ -137,9 +137,20 @@ export default async function handler(req, res) {
       data.candidates && data.candidates[0] && data.candidates[0].content
         ? data.candidates[0].content.parts
         : null;
-    const reply = Array.isArray(parts)
-      ? parts.map((p) => (typeof p.text === 'string' ? p.text : '')).join('').trim()
+    const rawReply = Array.isArray(parts)
+      ? parts
+          .filter((p) => p.thought !== true)
+          .map((p) => (typeof p.text === 'string' ? p.text : ''))
+          .join('')
+          .trim()
       : '';
+
+    // Plain WhatsApp-style text: no markdown symbols, no big gaps.
+    const reply = rawReply
+      .replace(/[`*#]/g, '')
+      .replace(/\n{2,}/g, '\n')
+      .replace(/ {2,}/g, ' ')
+      .trim();
 
     if (!reply) {
       throw new Error('Gemini response had no text: ' + JSON.stringify(data));
