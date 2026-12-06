@@ -5,7 +5,7 @@
   var FAILURE_REPLY = 'Something went wrong in my mind just now. Say that again for me?';
   var MIN_HOLD_MS = 3000;
   var MAX_HOLD_MS = 7000;
-  var REQUEST_TIMEOUT_MS = 40000;
+  var REQUEST_TIMEOUT_MS = 150000;
 
   var messages = document.getElementById('messages');
   var form = document.getElementById('composer');
