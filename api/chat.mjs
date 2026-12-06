@@ -114,7 +114,13 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         system_instruction: {
-          parts: [{ text: process.env.SOUL }],
+          parts: [
+            {
+              text: process.env.SOUL_EXTRA
+                ? process.env.SOUL + '\n\n' + process.env.SOUL_EXTRA
+                : process.env.SOUL,
+            },
+          ],
         },
         contents: contents,
         generationConfig: {
