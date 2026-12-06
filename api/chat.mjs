@@ -78,6 +78,34 @@ export default async function handler(req, res) {
       encodeURIComponent(model) +
       ':generateContent';
 
+    let contents = messages.map((m) => ({
+      role: m.role === 'elisa' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    }));
+
+    console.error('Debug contents: ' + JSON.stringify(contents).slice(0, 2000));
+
+    // Merge consecutive turns that have the same role.
+    const merged = [];
+    for (const turn of contents) {
+      const previous = merged[merged.length - 1];
+      if (previous && previous.role === turn.role) {
+        previous.parts[0].text += '\n\n' + turn.parts[0].text;
+      } else {
+        merged.push({ role: turn.role, parts: [{ text: turn.parts[0].text }] });
+      }
+    }
+    contents = merged;
+
+    // The last turn must come from the user.
+    while (contents.length > 0 && contents[contents.length - 1].role === 'model') {
+      contents.pop();
+    }
+
+    if (contents.length === 0) {
+      return res.status(400).json({ error: 'messages is required' });
+    }
+
     const response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -88,10 +116,7 @@ export default async function handler(req, res) {
         system_instruction: {
           parts: [{ text: process.env.SOUL }],
         },
-        contents: messages.map((m) => ({
-          role: m.role === 'elisa' ? 'model' : 'user',
-          parts: [{ text: m.content }],
-        })),
+        contents: contents,
         generationConfig: {
           temperature: 0.9,
           maxOutputTokens: 300,
