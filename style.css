@@ -156,6 +156,7 @@ button, input { font-family: inherit; }
   -webkit-backdrop-filter: blur(6px);
 }
 .msg.user .time { text-align: right; }
+.msg.elisa .time { text-align: right; }
 
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(8px); }
