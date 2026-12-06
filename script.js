@@ -1,16 +1,20 @@
 (function () {
   'use strict';
 
-  var PLACEHOLDER_REPLY = 'I hear you. My real mind is not connected yet, this is just my first breath.';
-  var MIN_WAIT_MS = 50000;
-  var MAX_WAIT_MS = 70000;
+  var API_URL = 'https://elisalyart.vercel.app/api/chat';
+  var FAILURE_REPLY = 'Something went wrong in my mind just now. Say that again for me?';
+  var MIN_HOLD_MS = 3000;
+  var MAX_HOLD_MS = 7000;
+  var REQUEST_TIMEOUT_MS = 40000;
 
   var messages = document.getElementById('messages');
   var form = document.getElementById('composer');
   var input = document.getElementById('input');
   var typingEl = null;
   var typingRow = null;
-  var pending = 0;
+  var conversation = [];
+  var busy = false;
+  var dirty = false;
 
   function greeting() {
     var h = new Date().getHours();
@@ -26,8 +30,8 @@
     return "It's late. I'm glad you found your way here. What's keeping you up?";
   }
 
-  function randomWait() {
-    return MIN_WAIT_MS + Math.random() * (MAX_WAIT_MS - MIN_WAIT_MS);
+  function formatTime(date) {
+    return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   }
 
   function scrollToEnd() {
@@ -46,7 +50,12 @@
     return row;
   }
 
-  function addMessage(text, who) {
+  function addMessage(text, who, store) {
+    var sentAt = new Date();
+    if (store !== false) {
+      conversation.push({ role: who, text: text, time: sentAt });
+    }
+
     var el = document.createElement('div');
     el.className = 'msg ' + who;
 
@@ -56,7 +65,7 @@
 
     var time = document.createElement('time');
     time.className = 'time';
-    time.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    time.textContent = formatTime(sentAt);
 
     el.appendChild(body);
     el.appendChild(time);
@@ -83,6 +92,76 @@
     }
   }
 
+  // Asks her mind for a reply. Always resolves: with the reply text, or null on any failure.
+  function requestReply(payload) {
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () {
+      if (controller) controller.abort();
+    }, REQUEST_TIMEOUT_MS);
+
+    return Promise.resolve()
+      .then(function () {
+        return fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          signal: controller ? controller.signal : undefined
+        });
+      })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        var reply = data && typeof data.reply === 'string' ? data.reply.trim() : '';
+        return reply || null;
+      })
+      .catch(function () {
+        return null;
+      })
+      .then(function (reply) {
+        clearTimeout(timer);
+        return reply;
+      });
+  }
+
+  function finishReply(reply) {
+    busy = false;
+    hideTyping();
+    if (reply) {
+      addMessage(reply, 'elisa');
+    } else {
+      // The failure line is shown but not stored, so it never becomes part of her memory.
+      addMessage(FAILURE_REPLY, 'elisa', false);
+    }
+    if (dirty) respond();
+  }
+
+  function respond() {
+    busy = true;
+    dirty = false;
+    showTyping();
+
+    var started = Date.now();
+    var payload = JSON.stringify({
+      messages: conversation.map(function (m) {
+        return { role: m.role, content: '[' + formatTime(m.time) + '] ' + m.text };
+      })
+    });
+
+    requestReply(payload).then(function (reply) {
+      var elapsed = Date.now() - started;
+      var hold = 0;
+      if (elapsed < MIN_HOLD_MS) {
+        var target = MIN_HOLD_MS + Math.random() * (MAX_HOLD_MS - MIN_HOLD_MS);
+        hold = target - elapsed;
+      }
+      setTimeout(function () {
+        finishReply(reply);
+      }, hold);
+    });
+  }
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var text = input.value.trim();
@@ -90,14 +169,13 @@
     input.value = '';
     hideTyping();
     addMessage(text, 'user');
-    pending++;
-    showTyping();
-    setTimeout(function () {
-      pending--;
-      hideTyping();
-      addMessage(PLACEHOLDER_REPLY, 'elisa');
-      if (pending > 0) showTyping();
-    }, randomWait());
+    if (busy) {
+      // She is already thinking. Answer the newer messages once she finishes.
+      dirty = true;
+      showTyping();
+    } else {
+      respond();
+    }
     input.focus();
   });
 
