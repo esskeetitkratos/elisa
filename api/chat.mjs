@@ -153,6 +153,7 @@ export default async function handler(req, res) {
 
     // Plain WhatsApp-style text: no markdown symbols, no big gaps.
     const reply = rawReply
+      .replace(/^\s*\[\d{1,2}:\d{2}(?:\s?(?:am|pm))?\]\s*/i, '')
       .replace(/[`*#]/g, '')
       .replace(/\n{2,}/g, '\n')
       .replace(/ {2,}/g, ' ')
