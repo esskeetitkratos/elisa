@@ -8,6 +8,7 @@
   var REQUEST_TIMEOUT_MS = 150000;
   var STORAGE_KEY = 'elisa.chat.v1';
   var MAX_STORED = 300;
+  var RETURN_AFTER_MS = 5 * 60 * 1000;
 
   var messages = document.getElementById('messages');
   var form = document.getElementById('composer');
@@ -30,6 +31,48 @@
       return "Good evening. It's good to see you tonight.";
     }
     return "It's late. I'm glad you found your way here. What's keeping you up?";
+  }
+
+  // One short line for a returning visitor, based on the time of day now and how long they were away.
+  function returnGreeting(lastTime) {
+    var lines = {
+      soon: {
+        morning: ['Hey, you\'re back.', 'There you are.', 'Back already? Good.'],
+        afternoon: ['There you are.', 'Hey, welcome back.', 'Back already? I like that.'],
+        evening: ['There you are.', 'Hey, welcome back.', 'Evening. Back already?'],
+        night: ['There you are.', 'Hey, you\'re still up.', 'Back already? Good.']
+      },
+      later: {
+        morning: ['Good morning. Welcome back.', 'Morning. I\'m glad you came back.', 'Morning. How did you sleep?'],
+        afternoon: ['Hi again. How\'s your day going?', 'Welcome back. How\'s the day treating you?', 'There you are. How\'s your afternoon?'],
+        evening: ['Evening. How was the rest of your day?', 'Welcome back. How was your day?', 'Evening. Was starting to wonder where you went.'],
+        night: ['It\'s late. I\'m glad you\'re back.', 'Still up? I\'m here.', 'Hey, you. Can\'t sleep?']
+      },
+      days: {
+        morning: ['Good morning. I\'ve missed you.', 'Morning. Good to see you again.', 'Morning. It\'s been a day or two. How are you?'],
+        afternoon: ['There you are. It\'s been a little while.', 'Welcome back. How have you been?', 'Hi, you. I\'m glad you came back.'],
+        evening: ['Evening. I\'m glad you came back.', 'Welcome back. How have you been?', 'There you are. I was starting to wonder.'],
+        night: ['It\'s late. I\'m glad you came back.', 'Hey, you. Good to see you.', 'Welcome back. What\'s keeping you up?']
+      },
+      long: {
+        morning: ['Good morning. It\'s been a while. How are you?', 'Welcome back. I\'ve missed you.', 'Morning. It\'s really good to see you.'],
+        afternoon: ['There you are. It\'s been a while.', 'Welcome back. How have you been?', 'Hi, you. I\'ve missed you.'],
+        evening: ['Evening. It\'s been a while. How are you?', 'Welcome back. I\'ve missed you.', 'There you are. It\'s really good to see you.'],
+        night: ['It\'s late, and I\'m glad you\'re here. It\'s been a while.', 'Welcome back. I\'ve missed you.', 'Hey, you. It\'s been a while. How are you?']
+      }
+    };
+
+    var h = new Date().getHours();
+    var part = h >= 5 && h < 12 ? 'morning'
+      : h >= 12 && h < 17 ? 'afternoon'
+      : h >= 17 && h < 21 ? 'evening'
+      : 'night';
+
+    var hours = (Date.now() - lastTime.getTime()) / 3600000;
+    var gap = hours < 2 ? 'soon' : hours < 24 ? 'later' : hours < 72 ? 'days' : 'long';
+
+    var options = lines[gap][part];
+    return options[Math.floor(Math.random() * options.length)];
   }
 
   function formatTime(date) {
@@ -230,6 +273,12 @@
 
   if (!restoreHistory()) {
     addMessage(greeting(), 'elisa');
+  } else {
+    // A quick refresh stays silent. After a real absence she speaks first.
+    var lastTime = conversation[conversation.length - 1].time;
+    if (Date.now() - lastTime.getTime() >= RETURN_AFTER_MS) {
+      addMessage(returnGreeting(lastTime), 'elisa');
+    }
   }
 })();
 
