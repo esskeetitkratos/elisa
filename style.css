@@ -1,0 +1,284 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --rose-bubble: #a8465f;
+  --her-bubble: #a2495f;
+  --her-text: #fff6e8;
+  --rose: #e8a4b8;
+  --rose-deep: #3d1424;
+  --cream-text: #fff1dc;
+  --font: "Nunito", ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+html, body { height: 100%; }
+
+body {
+  font-family: var(--font);
+  font-weight: 400;
+  color: var(--cream-text);
+  background: radial-gradient(ellipse at 50% 40%, #33141d 0%, #200d13 55%, #0d0508 100%) fixed;
+  background-color: #0d0508;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input { font-family: inherit; }
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  max-width: 640px;
+  position: relative;
+  z-index: 1;
+  margin: 0 auto;
+}
+
+/* Header */
+.header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: calc(20px + env(safe-area-inset-top)) 22px 18px;
+}
+
+/* candlelight behind the header */
+.header::before {
+  content: "";
+  position: absolute;
+  inset: -60px 0 -80px -100%;
+  background: radial-gradient(ellipse 32% 140px at 65% 50%, rgba(255, 170, 100, 0.30), rgba(232, 112, 98, 0.12) 45%, transparent 72%);
+  pointer-events: none;
+  z-index: -1;
+  animation: flicker 7s ease-in-out infinite;
+}
+
+.avatar {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--rose-deep);
+  background: radial-gradient(circle at 35% 30%, #f8cdd8, var(--rose));
+  box-shadow: 0 0 18px 4px rgba(240, 160, 130, 0.45), 0 0 40px 10px rgba(240, 160, 130, 0.18);
+  animation: glow 4s ease-in-out infinite;
+  overflow: hidden;
+}
+
+.avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+@keyframes glow {
+  50% { box-shadow: 0 0 24px 7px rgba(240, 160, 130, 0.6), 0 0 52px 14px rgba(240, 160, 130, 0.24); }
+}
+
+.name { font-size: 21px; font-weight: 700; letter-spacing: 0.02em; line-height: 1.2; }
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 12.5px;
+  letter-spacing: 0.03em;
+  color: #f6dcc8;
+}
+
+.sep { opacity: 0.6; }
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #9bd16b;
+  box-shadow: 0 0 6px #9bd16b;
+}
+
+/* Messages */
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px 24px;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+
+.msg {
+  max-width: 82%;
+  padding: 12px 17px 9px;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  animation: fadeIn 0.5s ease both;
+}
+
+.text { white-space: pre-wrap; }
+
+.time {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  opacity: 0.95;
+}
+
+.msg.elisa {
+  align-self: flex-start;
+  max-width: 75%;
+  background: var(--her-bubble);
+  color: var(--her-text);
+  border: 1px solid rgba(255, 205, 205, 0.28);
+  border-radius: 24px 24px 24px 7px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 12px rgba(162, 73, 95, 0.12);
+}
+
+.msg.user {
+  align-self: flex-end;
+  background: rgba(78, 22, 52, 0.7);
+  color: #ffffff;
+  border: 1px solid rgba(232, 164, 184, 0.22);
+  border-radius: 24px 24px 7px 24px;
+  text-align: left;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.msg.user .time { text-align: right; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Typing indicator */
+.msg.typing {
+  display: flex;
+  gap: 6px;
+  padding: 17px 18px;
+}
+
+.typing span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cream-text);
+  opacity: 0.4;
+  animation: bounce 1.1s ease-in-out infinite;
+}
+.typing span:nth-child(2) { animation-delay: 0.18s; }
+.typing span:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-5px); opacity: 1; }
+}
+
+/* Composer */
+.composer {
+  display: flex;
+  gap: 10px;
+  padding: 10px 18px calc(16px + env(safe-area-inset-bottom));
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+  padding: 0 20px;
+  font: inherit;
+  font-size: 16px; /* prevents iOS zoom on focus */
+  color: #ffffff;
+  background: rgba(58, 16, 28, 0.6);
+  border: 1px solid rgba(220, 130, 130, 0.28);
+  border-radius: 25px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.input::placeholder { color: rgba(255, 225, 205, 0.65); }
+.input:focus {
+  border-color: var(--rose);
+  box-shadow: 0 0 0 3px rgba(232, 164, 184, 0.25);
+}
+
+.send {
+  width: 50px;
+  height: 50px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: var(--cream-text);
+  background: var(--rose-bubble);
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(240, 150, 130, 0.35);
+  transition: transform 0.15s, box-shadow 0.2s;
+}
+.send:hover { box-shadow: 0 0 22px rgba(240, 150, 130, 0.6); }
+.send:active { transform: scale(0.93); }
+.send:focus-visible { outline: 3px solid var(--cream-text); outline-offset: 2px; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; transition: none !important; }
+}
+
+/* Ambient background */
+#ambient {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  30% { opacity: 0.95; }
+  55% { opacity: 0.99; }
+  80% { opacity: 0.96; }
+}
+
+/* Her avatar beside her messages */
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  flex: none;
+  animation: fadeIn 0.5s ease both;
+}
+
+.row .msg { animation: none; }
+
+.mini-avatar {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 8px 1px rgba(240, 160, 130, 0.35);
+}
