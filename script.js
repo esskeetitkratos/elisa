@@ -6,6 +6,8 @@
   var MIN_HOLD_MS = 3000;
   var MAX_HOLD_MS = 7000;
   var REQUEST_TIMEOUT_MS = 150000;
+  var STORAGE_KEY = 'elisa.chat.v1';
+  var MAX_STORED = 300;
 
   var messages = document.getElementById('messages');
   var form = document.getElementById('composer');
@@ -34,6 +36,52 @@
     return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   }
 
+  // Saves the 300 most recent messages. Storage can be blocked or full, so never let it break the page.
+  function saveConversation() {
+    try {
+      var recent = conversation.slice(-MAX_STORED).map(function (m) {
+        return { role: m.role, text: m.text, time: m.time.getTime() };
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(recent));
+    } catch (err) {
+      // ignore
+    }
+  }
+
+  function loadConversation() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      var data = JSON.parse(raw);
+      if (!Array.isArray(data)) return [];
+      return data
+        .filter(function (m) {
+          return m &&
+            (m.role === 'user' || m.role === 'elisa') &&
+            typeof m.text === 'string' && m.text.length > 0 &&
+            typeof m.time === 'number' && isFinite(m.time);
+        })
+        .slice(-MAX_STORED)
+        .map(function (m) {
+          return { role: m.role, text: m.text, time: new Date(m.time) };
+        });
+    } catch (err) {
+      return [];
+    }
+  }
+
+  // Rebuilds the saved chat on screen. Returns false when there is nothing to restore.
+  function restoreHistory() {
+    var saved = loadConversation();
+    if (saved.length === 0) return false;
+    saved.forEach(function (m) {
+      addMessage(m.text, m.role, false, m.time);
+    });
+    conversation = saved;
+    scrollToEnd();
+    return true;
+  }
+
   function scrollToEnd() {
     messages.scrollTop = messages.scrollHeight;
   }
@@ -50,10 +98,11 @@
     return row;
   }
 
-  function addMessage(text, who, store) {
-    var sentAt = new Date();
+  function addMessage(text, who, store, when) {
+    var sentAt = when || new Date();
     if (store !== false) {
       conversation.push({ role: who, text: text, time: sentAt });
+      saveConversation();
     }
 
     var el = document.createElement('div');
@@ -179,7 +228,9 @@
     input.focus();
   });
 
-  addMessage(greeting(), 'elisa');
+  if (!restoreHistory()) {
+    addMessage(greeting(), 'elisa');
+  }
 })();
 
 /* Ambient embers and ripples */
