@@ -7,6 +7,10 @@ const SOUL_MISSING_REPLY = "My soul isn't connected right now. Come back in a li
 const FAILURE_REPLY = 'Something went wrong in my mind just now. Say that again for me?';
 
 const MAX_LOOKUP_ROUNDS = 2;
+// Absolute ceiling on calls to the main model in one request, so tool calling can never loop forever.
+const MAX_MODEL_CALLS = 5;
+const LOOKUP_CAP_TEXT =
+  'No more lookups are available right now. Answer the user from what you have already gathered.';
 const MAX_QUERY_CHARS = 500;
 
 const LOOK_UP_WORLD_TOOL = {
@@ -524,24 +528,34 @@ export default async function handler(req, res) {
 
     let data = await callMain(true);
 
-    // If she reaches for look_up_world, fetch the material and hand her the result.
-    // After the last allowed round the final call carries no tools, which forces a plain answer.
-    for (let round = 1; round <= MAX_LOOKUP_ROUNDS; round++) {
+    // If she reaches for a tool, run it and hand her the result.
+    // After the last allowed round the calls carry no tools. If she still asks for one, she is told
+    // no more lookups are available, so every call always gets an answer before the next model call.
+    let modelCalls = 1;
+    let lookupRounds = 0;
+    while (true) {
       const content = data.candidates && data.candidates[0] && data.candidates[0].content;
       const modelParts = content && Array.isArray(content.parts) ? content.parts : [];
       // Every function call in her turn needs an answer, whichever tool it names.
       const calls = modelParts.filter((p) => p.functionCall);
       if (calls.length === 0) break;
+      // Safety stop: no further model call past the ceiling.
+      if (modelCalls >= MAX_MODEL_CALLS) break;
 
       // Her own turn goes back exactly as received, so any thought signatures stay attached.
       contents.push({ role: 'model', parts: modelParts });
+
+      const capped = lookupRounds >= MAX_LOOKUP_ROUNDS;
+      if (!capped) lookupRounds++;
 
       const answers = [];
       for (const call of calls) {
         const name = call.functionCall.name;
         const args = call.functionCall.args || {};
         let result;
-        if (name === 'look_up_world') {
+        if (capped) {
+          result = LOOKUP_CAP_TEXT;
+        } else if (name === 'look_up_world') {
           const query = typeof args.query === 'string' ? args.query.trim().slice(0, MAX_QUERY_CHARS) : '';
           if (!query) {
             result = 'No query was given, so nothing was looked up.';
@@ -565,7 +579,8 @@ export default async function handler(req, res) {
       }
       contents.push({ role: 'user', parts: answers });
 
-      data = await callMain(round < MAX_LOOKUP_ROUNDS);
+      data = await callMain(lookupRounds < MAX_LOOKUP_ROUNDS);
+      modelCalls++;
     }
 
     const parts =
@@ -583,6 +598,10 @@ export default async function handler(req, res) {
       .trim();
 
     if (!reply) {
+      // The "no text" error is for answers with neither text nor a tool call.
+      if (Array.isArray(parts) && parts.some((p) => p && p.functionCall)) {
+        throw new Error('Gemini kept asking for tools and never answered, stopped at the safety cap');
+      }
       throw new Error('Gemini response had no text: ' + JSON.stringify(data));
     }
 
