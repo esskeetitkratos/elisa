@@ -27,22 +27,34 @@ const LOOK_UP_WORLD_TOOL = {
   ],
 };
 
-async function callGemini(url, body) {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': process.env.GEMINI_API_KEY,
-    },
-    body: JSON.stringify(body),
-  });
+const GEMINI_MAX_ATTEMPTS = 3;
+const GEMINI_RETRY_DELAY_MS = 2000;
 
-  if (!response.ok) {
+async function callGemini(url, body) {
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': process.env.GEMINI_API_KEY,
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (response.ok) {
+      return response.json();
+    }
+
+    // Only busy (503) and rate-limited (429) answers are worth another try.
+    const retryable = response.status === 503 || response.status === 429;
+    if (retryable && attempt < GEMINI_MAX_ATTEMPTS) {
+      await new Promise((resolve) => setTimeout(resolve, GEMINI_RETRY_DELAY_MS));
+      continue;
+    }
+
     const detail = await response.text();
     throw new Error('Gemini returned HTTP ' + response.status + ': ' + detail);
   }
-
-  return response.json();
 }
 
 // Joins the normal text parts, skipping thought parts.
